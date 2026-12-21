@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cadence de course</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cadence">
+<meta name="theme-color" content="#ff4d2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff7f3,#140a07);--ink:light-dark(#1d0f0a,#fdeee7);--hot:#ff4d2e;--soft:light-dark(#ffe3da,#3a1a12);--mute:light-dark(#6b4a40,#c9a79c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;border:0;border-radius:14px;padding:0 18px;font-weight:800;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#hero{background:var(--hot);color:#fff;padding:20px 16px 24px;padding-top:max(20px,env(safe-area-inset-top));text-align:center}
+#hero h1{margin:0;font-size:18px;font-weight:500;opacity:.9}
+#spm{font-size:clamp(96px,30vw,160px);font-weight:800;line-height:1;margin:8px 0 0;font-variant-numeric:tabular-nums}
+#unit{font-size:18px;font-weight:500}
+#info{font-size:15px;min-height:24px;margin-top:6px;opacity:.95}
+#tap{display:block;width:100%;min-height:42vh;border-radius:0;background:var(--soft);color:var(--ink);font-size:24px;touch-action:manipulation}
+#tap span{display:block;font-size:15px;font-weight:500;color:var(--mute);margin-top:6px}
+#tap.on{background:var(--ink);color:var(--bg)}
+main{max-width:640px;margin:0 auto;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.row button{flex:1 1 140px}
+.pri{background:var(--hot);color:#fff}.sec{background:var(--soft)}
+label{display:block;font-weight:800;margin-top:18px}
+input[type=number]{width:120px;font-size:22px;font-weight:800;padding:8px 12px;border-radius:12px;border:2px solid var(--soft);background:transparent}
+p.small{color:var(--mute);font-size:14px;margin:6px 0}
+h2{font-size:20px;margin:28px 0 4px}
+ol{padding-left:20px}
+</style>
+</head>
+<body>
+<header id="hero">
+<h1>Cadence de course</h1>
+<div id="spm">--</div>
+<div id="unit">pas / minute</div>
+<div id="info">Tape la zone en dessous à chaque appui du pied droit</div>
+</header>
+<button id="tap" type="button">TAP<span>pied droit au sol</span></button>
+<main>
+<div class="row">
+<button id="auto" class="sec" type="button">Mode automatique (capteur)</button>
+<button id="reset" class="sec" type="button">Remettre à zéro</button>
+</div>
+<p class="small" id="autoMsg">Le mode automatique utilise l'accéléromètre de l'iPhone. Tiens le téléphone en main ou dans un brassard. Si le capteur ne répond pas, utilise le bouton TAP.</p>
+<h2>Métronome</h2>
+<label for="target">Cadence cible (pas/min)</label>
+<div class="row" style="align-items:center">
+<input id="target" type="number" min="120" max="220" step="1" value="168" inputmode="numeric">
+<button id="plus5" class="sec" type="button">Mesure +5 %</button>
+</div>
+<div class="row"><button id="metro" class="pri" type="button">Lancer le métronome</button></div>
+<p class="small">Un bip par pas. Mets tes AirPods et cale chaque appui sur le bip.</p>
+<h2>Comment l'utiliser</h2>
+<ol>
+<li>Cours 5 min en footing facile sur du plat.</li>
+<li>Mode automatique : appuie dessus, accepte l'accès aux mouvements, garde le téléphone en main ou au bras.</li>
+<li>Sinon, tape TAP à chaque appui du pied droit pendant 20 à 30 s.</li>
+<li>Appuie sur « Mesure +5 % » pour fixer ta cible, puis lance le métronome.</li>
+</ol>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const spmEl=$('spm'),info=$('info');
+let taps=[],steps=[],last=0,ctx=null,timer=null,lastSpm=0;
+try{const t=localStorage.getItem('cadTarget');if(t)$('target').value=t}catch(_){}
+function show(v,txt){if(v){lastSpm=Math.round(v);spmEl.textContent=lastSpm}info.textContent=txt}
+function median(a){const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}
+$('tap').addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const t=performance.now();
+  if(taps.length&&t-taps[taps.length-1]>3000)taps=[];
+  taps.push(t);taps=taps.slice(-16);
+  const b=$('tap');b.classList.add('on');setTimeout(()=>b.classList.remove('on'),90);
+  if(taps.length<4){show(0,'Continue… encore '+(4-taps.length)+' appuis');return}
+  const iv=[];for(let i=1;i<taps.length;i++)iv.push(taps[i]-taps[i-1]);
+  show(2*60000/median(iv),taps.length+' appuis comptés, chiffre de plus en plus précis');
+});
+$('reset').addEventListener('click',()=>{taps=[];steps=[];lastSpm=0;spmEl.textContent='--';info.textContent='Prêt'});
+let lp=9.81,hi=false;
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+  const m=Math.hypot(a.x,a.y,a.z);
+  lp=lp*0.8+m*0.2;
+  const t=performance.now();
+  if(!hi&&lp>11.5&&t-last>250){hi=true;last=t;steps.push(t)}
+  else if(hi&&lp<10.2)hi=false;
+  steps=steps.filter(s=>t-s<10000);
+  if(steps.length>=6){const span=(steps[steps.length-1]-steps[0])/60000;show((steps.length-1)/span,'Mode automatique : '+steps.length+' pas sur les 10 dernières secondes')}
+}
+const fail=()=>{$('autoMsg').textContent="Le capteur n'est pas accessible. Vérifie Réglages > Safari > Mouvement et orientation, ou utilise le bouton TAP."};
+$('auto').addEventListener('click',async()=>{
+  try{
+    if(typeof DeviceMotionEvent==='undefined')throw 0;
+    if(DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}
+    let got=false;
+    addEventListener('devicemotion',()=>{got=true},{once:true});
+    addEventListener('devicemotion',onMotion);
+    setTimeout(()=>{if(!got){removeEventListener('devicemotion',onMotion);fail()}},1500);
+    info.textContent='Mode automatique : téléphone en main ou au bras, cours !';
+    try{await navigator.wakeLock?.request('screen')}catch(_){}
+  }catch(_){fail()}
+});
+$('plus5').addEventListener('click',()=>{
+  if(!lastSpm){info.textContent="Mesure d'abord ta cadence";return}
+  $('target').value=Math.round(lastSpm*1.05);save();
+  if(timer)startMetro();
+});
+function save(){try{localStorage.setItem('cadTarget',$('target').value)}catch(_){}}
+function beep(){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=1000;g.gain.setValueAtTime(.4,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.06);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.07)}
+function startMetro(){
+  clearInterval(timer);
+  const bpm=Math.min(220,Math.max(120,+$('target').value||168));
+  timer=setInterval(beep,60000/bpm);beep();
+  $('metro').textContent='Arrêter ('+bpm+' pas/min)';
+}
+$('metro').addEventListener('click',()=>{
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(_){}
+  if(timer){clearInterval(timer);timer=null;$('metro').textContent='Lancer le métronome';return}
+  startMetro();
+});
+$('target').addEventListener('change',()=>{save();if(timer)startMetro()});
+}
+</script>
+</body>
+</html>
